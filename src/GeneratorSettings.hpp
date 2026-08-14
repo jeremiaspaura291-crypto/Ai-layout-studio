@@ -46,6 +46,10 @@ struct GeneratorSettings {
     bool backupBeforeGenerate = true;
     SongSource songSource = SongSource::Auto;
     std::string songID;
+    int aiProvider = 0;
+    std::string aiModel = "gpt-5.6";
+    std::string aiEndpoint;
+    std::string aiApiKey;
 
     static GeneratorSettings load() {
         auto* mod = geode::Mod::get();
@@ -68,6 +72,10 @@ struct GeneratorSettings {
         out.songSource = static_cast<SongSource>(clampSetting("song-source", 0, 0, 2));
         out.backupBeforeGenerate = mod->getSettingValue<bool>("backup-on-generate");
         out.songID = mod->getSettingValue<std::string>("song-id");
+        out.aiProvider = clampSetting("ai-provider", 0, 0, 4);
+        out.aiModel = mod->getSettingValue<std::string>("ai-model");
+        out.aiEndpoint = mod->getSettingValue<std::string>("ai-endpoint");
+        out.aiApiKey = mod->getSettingValue<std::string>("ai-api-key");
         return out;
     }
 

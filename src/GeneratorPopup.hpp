@@ -1,8 +1,10 @@
 #pragma once
 
+#include "AIPlanner.hpp"
 #include "LevelBuilder.hpp"
 
 #include <Geode/ui/Popup.hpp>
+#include <Geode/utils/async.hpp>
 
 namespace ailayout {
 
@@ -16,7 +18,11 @@ public:
 private:
     void onGenerate(cocos2d::CCObject* sender);
     void onRestore(cocos2d::CCObject* sender);
+    void runGeneration(GeneratorSettings const& settings);
+    void showReport(GenerationReport const& report);
     LevelEditorLayer* m_editor = nullptr;
+    cocos2d::CCLabelBMFont* m_statusLabel = nullptr;
+    geode::async::TaskHolder<geode::utils::web::WebResponse> m_aiTask;
 };
 
 } // namespace ailayout

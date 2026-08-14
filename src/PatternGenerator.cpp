@@ -1,4 +1,5 @@
 #include "PatternGenerator.hpp"
+#include "AIPlanner.hpp"
 
 #include <algorithm>
 #include <array>
@@ -15,6 +16,45 @@ constexpr float kOrbOffsetY = 78.f;
 
 float supportStep(float beat) {
     return std::clamp(beat * 0.18f, 0.075f, 0.11f);
+}
+int modeObjectKey(GameMode mode) {
+    switch (mode) {
+        case GameMode::Cube: return ObjectKey::CubePortal;
+        case GameMode::Ship: return ObjectKey::ShipPortal;
+        case GameMode::Ball: return ObjectKey::BallPortal;
+        case GameMode::UFO: return ObjectKey::UFOPortal;
+        case GameMode::Wave: return ObjectKey::WavePortal;
+        case GameMode::Robot: return ObjectKey::RobotPortal;
+        case GameMode::Spider: return ObjectKey::SpiderPortal;
+        case GameMode::Swing: return ObjectKey::SwingPortal;
+    }
+    return ObjectKey::CubePortal;
+}
+
+GameMode modeFromName(std::string const& name) {
+    if (name == "ship") return GameMode::Ship;
+    if (name == "ball") return GameMode::Ball;
+    if (name == "ufo") return GameMode::UFO;
+    if (name == "wave") return GameMode::Wave;
+    if (name == "robot") return GameMode::Robot;
+    if (name == "spider") return GameMode::Spider;
+    if (name == "swing") return GameMode::Swing;
+    return GameMode::Cube;
+}
+
+PatternGenerator::Motif motifFromName(std::string const& name) {
+    if (name == "low_platform") return PatternGenerator::Motif::LowPlatform;
+    if (name == "stairs") return PatternGenerator::Motif::Stairs;
+    if (name == "jump_gap") return PatternGenerator::Motif::JumpGap;
+    if (name == "landing_run") return PatternGenerator::Motif::LandingRun;
+    if (name == "rising_stairs") return PatternGenerator::Motif::RisingStairs;
+    if (name == "orb_arc") return PatternGenerator::Motif::OrbArc;
+    if (name == "sync_stabs") return PatternGenerator::Motif::SyncStabs;
+    if (name == "spike_rhythm") return PatternGenerator::Motif::SpikeRhythm;
+    if (name == "step_down") return PatternGenerator::Motif::StepDown;
+    if (name == "accent_gap") return PatternGenerator::Motif::AccentGap;
+    if (name == "recovery_platform") return PatternGenerator::Motif::RecoveryPlatform;
+    return PatternGenerator::Motif::GentleStep;
 }
 } // namespace
 
@@ -111,6 +151,64 @@ void PatternGenerator::addPulseTrigger(
     trigger.triggerDuration = duration;
     trigger.reason = "phrase pulse accent";
     output.objects.push_back(std::move(trigger));
+}
+
+void PatternGenerator::addModePortal(PlannedSection& output, float time, int phraseIndex, GameMode mode) {
+    PlannedObject portal;
+    portal.objectKey = modeObjectKey(mode);
+    portal.time = time;
+    portal.y = 150.f;
+    portal.phraseIndex = phraseIndex;
+    portal.mode = mode;
+    portal.isModePortal = true;
+    portal.reason = "AI phrase mode transition";
+    output.objects.push_back(std::move(portal));
+}
+
+void PatternGenerator::appendModeMotif(
+    PlannedSection& output,
+    GameMode mode,
+    float start,
+    float beat,
+    int phraseIndex,
+    GeneratorSettings const& settings
+) {
+    auto step = supportStep(beat);
+    auto platform = [&](float offset, float duration, float y, char const* reason) {
+        auto end = start + offset + duration;
+        for (float time = start + offset; time <= end + 0.001f; time += step) {
+            addSupport(output, time, y, phraseIndex, reason);
+        }
+    };
+    switch (mode) {
+        case GameMode::Ship:
+            platform(0.f, 4.f * beat, 70.f, "ship lower tunnel");
+            platform(0.f, 4.f * beat, 285.f, "ship upper tunnel");
+            break;
+        case GameMode::Wave:
+            platform(0.f, 0.90f * beat, 75.f, "wave lower guide");
+            platform(0.90f * beat, 0.90f * beat, 255.f, "wave upper guide");
+            platform(1.80f * beat, 0.90f * beat, 105.f, "wave center guide");
+            platform(2.70f * beat, 1.30f * beat, 225.f, "wave exit guide");
+            break;
+        case GameMode::UFO:
+            platform(0.f, 1.1f * beat, 120.f, "ufo takeoff");
+            platform(1.35f * beat, 0.95f * beat, 195.f, "ufo bounce target");
+            platform(2.55f * beat, 1.45f * beat, 135.f, "ufo landing");
+            if (settings.musicSync >= 4) addOrb(output, start + 1.15f * beat, 120.f + kOrbOffsetY, phraseIndex, "ufo beat orb");
+            break;
+        case GameMode::Swing:
+            platform(0.f, 1.0f * beat, 85.f, "swing lower guide");
+            platform(1.0f * beat, 1.0f * beat, 250.f, "swing upper guide");
+            platform(2.0f * beat, 2.0f * beat, 120.f, "swing center recovery");
+            break;
+        case GameMode::Ball:
+        case GameMode::Robot:
+        case GameMode::Spider:
+        case GameMode::Cube:
+            appendMotif(output, Motif::Stairs, start, beat, phraseIndex, settings);
+            break;
+    }
 }
 
 PatternGenerator::Motif PatternGenerator::chooseMotif(
@@ -286,7 +384,8 @@ void PatternGenerator::appendMotif(
 
 std::vector<PlannedSection> PatternGenerator::generate(
     MusicTimeline const& timeline,
-    GeneratorSettings const& settings
+    GeneratorSettings const& settings,
+    LevelPlan const* aiPlan
 ) {
     std::vector<PlannedSection> result;
     result.reserve(timeline.sections.size());
@@ -294,8 +393,11 @@ std::vector<PlannedSection> PatternGenerator::generate(
     auto beat = beatDuration(timeline);
     auto phraseDuration = beat * 4.f;
     int globalPhrase = 0;
+    GameMode previousMode = GameMode::Cube;
+    bool hasPreviousMode = false;
 
-    for (auto const& section : timeline.sections) {
+    for (size_t sectionIndex = 0; sectionIndex < timeline.sections.size(); ++sectionIndex) {
+        auto const& section = timeline.sections[sectionIndex];
         PlannedSection output;
         output.section = section;
         auto phraseCount = static_cast<int>(std::ceil((section.end - section.start) / phraseDuration));
@@ -306,7 +408,38 @@ std::vector<PlannedSection> PatternGenerator::generate(
                 break;
             }
             auto motif = chooseMotif(section, settings, globalPhrase);
-            appendMotif(output, motif, start, beat, globalPhrase, settings);
+            auto mode = GameMode::Cube;
+            AISectionPlan const* guide = nullptr;
+            if (aiPlan && !aiPlan->sections.empty()) {
+                guide = &aiPlan->sections.at(std::min(sectionIndex, aiPlan->sections.size() - 1));
+                motif = motifFromName(guide->motif);
+                mode = modeFromName(guide->mode);
+            }
+            if (guide && localPhrase == 0 && hasPreviousMode && mode != previousMode && settings.modeChanges > 0) {
+                addModePortal(output, start + 0.15f * beat, globalPhrase, mode);
+            }
+            if (guide && mode != GameMode::Cube) {
+                appendModeMotif(output, mode, start, beat, globalPhrase, settings);
+            }
+            else {
+                appendMotif(output, motif, start, beat, globalPhrase, settings);
+            }
+            if (guide && guide->drop) {
+                appendMotif(output, Motif::SpikeRhythm, start, beat, globalPhrase, settings);
+            }
+            if (guide && guide->decorate) {
+                for (int decoration = 0; decoration < 3; ++decoration) {
+                    PlannedObject object;
+                    object.objectKey = ObjectKey::BasicBlock;
+                    object.time = start + (0.50f + decoration * 1.25f) * beat;
+                    object.y = 300.f + static_cast<float>((decoration + globalPhrase) % 2) * 30.f;
+                    object.phraseIndex = globalPhrase;
+                    object.isDecoration = true;
+                    object.rotation = decoration == 1 ? 15.f : 0.f;
+                    object.reason = guide->drop ? "drop decoration accent" : "phrase decoration accent";
+                    output.objects.push_back(std::move(object));
+                }
+            }
 
             static const std::array<cocos2d::ccColor3B, 5> palette = {{
                 {77, 166, 255},
@@ -320,6 +453,10 @@ std::vector<PlannedSection> PatternGenerator::generate(
             addColorTrigger(output, start + 0.03f, globalPhrase, color);
             if (settings.musicSync >= 4) {
                 addPulseTrigger(output, start + beat * 2.f, globalPhrase, color, std::clamp(beat * 0.55f, 0.18f, 0.45f));
+            }
+            if (guide) {
+                previousMode = mode;
+                hasPreviousMode = true;
             }
             ++globalPhrase;
         }

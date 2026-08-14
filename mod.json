@@ -5,31 +5,31 @@
     },
     "id": "manus.ai-layout-studio",
     "name": "AI Layout Studio",
-    "version": "v0.3.0",
+    "version": "v0.4.0",
     "developer": "Manus",
-    "description": "Generador procedural con localización al español, patrones musicales, triggers visuales y selección automática de canción para el editor de Geometry Dash.",
+    "description": "Generador de layouts jugables sincronizados con música mediante planificación IA opcional, modos de juego, decoración, drops, triggers y selección automática de canción para el editor de Geometry Dash.",
     "dependencies": {
         "geode.node-ids": ">=v1.23.3"
     },
     "settings": {
         "difficulty": {
-            "name": "Difficulty",
-            "description": "0 Easy, 1 Normal, 2 Hard, 3 Harder, 4 Insane, 5 Easy Demon, 6 Medium Demon, 7 Hard Demon, 8 Insane Demon, 9 Extreme Demon.",
+            "name": "Dificultad",
+            "description": "0 Fácil, 1 Normal, 2 Difícil, 3 Más difícil, 4 Insano, 5 Demonio fácil, 6 Demonio medio, 7 Demonio difícil, 8 Demonio insano, 9 Demonio extremo.",
             "type": "int",
             "default": 2,
             "min": 0,
             "max": 9
         },
         "style": {
-            "name": "Style",
-            "description": "0 Classic, 1 Modern, 2 Sync, 3 Flow, 4 Technical, 5 Experimental, 6 Balanced.",
+            "name": "Estilo",
+            "description": "0 Clásico, 1 Moderno, 2 Sincronizado, 3 Fluido, 4 Técnico, 5 Experimental, 6 Equilibrado.",
             "type": "int",
             "default": 6,
             "min": 0,
             "max": 6
         },
         "gameplay-density": {
-            "name": "Gameplay Density",
+            "name": "Densidad de jugabilidad",
             "description": "Cantidad de eventos por bloque. Se limita con reglas de seguridad.",
             "type": "int",
             "default": 5,
@@ -37,15 +37,15 @@
             "max": 10
         },
         "music-sync": {
-            "name": "Music Sync",
-            "description": "Peso de beats y transitorios en la seleccion de eventos.",
+            "name": "Sincronización musical",
+            "description": "Peso de beats y transitorios en la selección de eventos.",
             "type": "int",
             "default": 8,
             "min": 0,
             "max": 10
         },
         "variation": {
-            "name": "Variation",
+            "name": "Variación",
             "description": "Variedad de patrones y distancia minima entre repeticiones.",
             "type": "int",
             "default": 7,
@@ -53,16 +53,16 @@
             "max": 10
         },
         "mode-changes": {
-            "name": "Mode Changes",
-            "description": "Frecuencia de portales de modo en versiones futuras; el MVP conserva el modo actual.",
+            "name": "Cambios de modo",
+            "description": "Frecuencia de portales que cambian entre cubo, nave, bola, UFO, wave, robot, araña y swing.",
             "type": "int",
             "default": 3,
             "min": 0,
             "max": 10
         },
         "transitions": {
-            "name": "Transitions",
-            "description": "Espacio de seguridad reservado alrededor de cambios de patron.",
+            "name": "Transiciones",
+            "description": "Espacio de seguridad reservado alrededor de cambios de patrón.",
             "type": "int",
             "default": 8,
             "min": 0,
@@ -83,10 +83,36 @@
             "default": ""
         },
         "backup-on-generate": {
-            "name": "Backup Before Generate",
-            "description": "Conserva en memoria el level string antes de modificar el editor.",
+            "name": "Copia de seguridad antes de generar",
+            "description": "Conserva en memoria el texto del nivel antes de modificar el editor.",
             "type": "bool",
             "default": true
+        },
+        "ai-provider": {
+            "name": "Proveedor de IA",
+            "description": "0 Fallback local, 1 OpenAI/ChatGPT, 2 Google Gemini, 3 Anthropic Claude, 4 DeepSeek.",
+            "type": "int",
+            "default": 0,
+            "min": 0,
+            "max": 4
+        },
+        "ai-model": {
+            "name": "Modelo de IA",
+            "description": "Modelo del proveedor elegido. Usa el identificador vigente del proveedor; OpenAI recomendado: gpt-5.6.",
+            "type": "string",
+            "default": "gpt-5.6"
+        },
+        "ai-endpoint": {
+            "name": "Endpoint de IA",
+            "description": "Endpoint HTTPS del proveedor o de un proxy propio. Vacío usa el endpoint oficial del proveedor.",
+            "type": "string",
+            "default": ""
+        },
+        "ai-api-key": {
+            "name": "Clave API de IA (BYOK)",
+            "description": "Clave introducida por el usuario. No se incrusta en el binario; para máxima seguridad usa un proxy propio.",
+            "type": "string",
+            "default": ""
         }
     }
 }

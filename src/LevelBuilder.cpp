@@ -1,5 +1,6 @@
 #include "LevelBuilder.hpp"
 
+#include "AIPlanner.hpp"
 #include "BackupManager.hpp"
 #include "PatternGenerator.hpp"
 #include "SongSelector.hpp"
@@ -40,7 +41,11 @@ void configureGeneratedTrigger(GameObject* object, ailayout::PlannedObject const
 
 namespace ailayout {
 
-GenerationReport LevelBuilder::generate(LevelEditorLayer* editor, GeneratorSettings const& settings) {
+GenerationReport LevelBuilder::generate(
+    LevelEditorLayer* editor,
+    GeneratorSettings const& settings,
+    LevelPlan const* aiPlan
+) {
     GenerationReport report;
     if (!editor) {
         report.message = "El editor de Geometry Dash no está disponible.";
@@ -53,7 +58,7 @@ GenerationReport LevelBuilder::generate(LevelEditorLayer* editor, GeneratorSetti
     }
 
     auto timeline = AudioAnalyzer::analyzeForEditor(editor);
-    auto planned = PatternGenerator::generate(timeline, settings);
+    auto planned = PatternGenerator::generate(timeline, settings, aiPlan);
     auto evaluation = GameplayEvaluator::evaluate(planned, settings);
 
     // Regenerate once with a lower density when the first pass is too repetitive.
@@ -90,7 +95,7 @@ GenerationReport LevelBuilder::generate(LevelEditorLayer* editor, GeneratorSetti
         }
     }
 
-    auto song = SongSelector::apply(editor, settings, report.sections);
+    auto song = SongSelector::apply(editor, settings, report.sections, aiPlan);
     report.songSelection = song.description;
     editor->dirtifyTriggers();
     editor->updateGameObjects();

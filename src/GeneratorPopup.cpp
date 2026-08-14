@@ -11,33 +11,33 @@ using namespace geode::prelude;
 namespace ailayout {
 
 bool GeneratorPopup::init(LevelEditorLayer* editor) {
-    if (!Popup::init(320.f, 220.f)) {
+    if (!Popup::init(320.f, 235.f)) {
         return false;
     }
 
     m_editor = editor;
-    this->setTitle("AI LEVEL GENERATOR");
+    this->setTitle("GENERADOR IA DE NIVELES");
 
     auto subtitle = CCLabelBMFont::create(
-        "Analyze  >  Generate  >  Evaluate  >  Improve",
+        "Analizar  >  Planificar  >  Generar  >  Evaluar",
         "goldFont.fnt"
     );
     subtitle->setScale(0.42f);
-    subtitle->setPosition(160.f, 160.f);
+    subtitle->setPosition(160.f, 174.f);
     m_mainLayer->addChild(subtitle);
 
     auto settings = GeneratorSettings::load();
     std::stringstream detail;
-    detail << "Difficulty " << settings.difficultyLevel()
-           << "   Density " << settings.density
-           << "   Sync " << settings.musicSync
-           << "\nStyle " << static_cast<int>(settings.style)
-           << "   Variation " << settings.variation
-           << "   Sections: adaptive";
+    detail << "Dificultad " << settings.difficultyLevel()
+           << "   Densidad " << settings.density
+           << "   Sincronía " << settings.musicSync
+           << "\nEstilo " << static_cast<int>(settings.style)
+           << "   Modos " << settings.modeChanges
+           << "   IA: " << AIPlanner::providerName(AIPlanner::providerFromInt(settings.aiProvider));
     auto detailLabel = CCLabelBMFont::create(detail.str().c_str(), "chatFont.fnt");
-    detailLabel->setScale(0.52f);
+    detailLabel->setScale(0.47f);
     detailLabel->setAlignment(kCCTextAlignmentCenter);
-    detailLabel->setPosition(160.f, 120.f);
+    detailLabel->setPosition(160.f, 132.f);
     m_mainLayer->addChild(detailLabel);
 
     auto menu = CCMenu::create();
@@ -45,28 +45,28 @@ bool GeneratorPopup::init(LevelEditorLayer* editor) {
     m_mainLayer->addChild(menu);
 
     auto generate = CCMenuItemSpriteExtra::create(
-        ButtonSprite::create("GENERATE LEVEL"),
+        ButtonSprite::create("GENERAR NIVEL"),
         this,
         menu_selector(GeneratorPopup::onGenerate)
     );
-    generate->setPosition(0.f, 76.f);
+    generate->setPosition(0.f, 78.f);
     menu->addChild(generate);
 
     auto restore = CCMenuItemSpriteExtra::create(
-        ButtonSprite::create("RESTORE BACKUP"),
+        ButtonSprite::create("RESTAURAR COPIA"),
         this,
         menu_selector(GeneratorPopup::onRestore)
     );
-    restore->setPosition(0.f, 34.f);
+    restore->setPosition(0.f, 36.f);
     menu->addChild(restore);
 
-    auto hint = CCLabelBMFont::create(
-        "Configure details from Geode Mod Settings",
+    m_statusLabel = CCLabelBMFont::create(
+        "La IA remota es opcional; siempre existe un fallback local",
         "chatFont.fnt"
     );
-    hint->setScale(0.42f);
-    hint->setPosition(160.f, 22.f);
-    m_mainLayer->addChild(hint);
+    m_statusLabel->setScale(0.38f);
+    m_statusLabel->setPosition(160.f, 20.f);
+    m_mainLayer->addChild(m_statusLabel);
     return true;
 }
 
@@ -80,41 +80,95 @@ GeneratorPopup* GeneratorPopup::create(LevelEditorLayer* editor) {
     return nullptr;
 }
 
-void GeneratorPopup::onGenerate(CCObject*) {
-    auto editor = m_editor;
-    geode::createQuickPopup(
-        "Generate level",
-        "The current layout will be backed up and replaced. Continue?",
-        "Cancel",
-        "Generate",
-        [editor](auto, bool confirmed) {
-            if (!confirmed) {
+void GeneratorPopup::showReport(GenerationReport const& report) {
+    std::stringstream message;
+    message << report.message
+            << "\nCreados: " << report.created
+            << "\nOmitidos: " << report.skipped
+            << "\nSecciones: " << report.sections
+            << "\nTriggers: " << report.triggers
+            << "\nPuntuación: " << static_cast<int>(report.evaluation.score * 100.f) << "%"
+            << "\nAudio: " << report.audioSource;
+    FLAlertLayer::create("AI Layout Studio", message.str().c_str(), "Aceptar")->show();
+}
+
+void GeneratorPopup::runGeneration(GeneratorSettings const& settings) {
+    if (!m_editor) {
+        return;
+    }
+
+    if (!AIPlanner::enabled(settings)) {
+        if (m_statusLabel) {
+            m_statusLabel->setString("Generando con el planificador local...");
+        }
+        auto report = LevelBuilder::generate(m_editor, settings, nullptr);
+        report.message = "Proveedor IA: fallback local.\n" + report.message;
+        this->showReport(report);
+        return;
+    }
+
+    if (m_statusLabel) {
+        m_statusLabel->setString("Solicitando plan IA...");
+    }
+    auto timeline = AudioAnalyzer::analyzeForEditor(m_editor);
+    m_aiTask.spawn(
+        "AI Layout Studio Planner",
+        AIPlanner::request(settings, timeline),
+        [this, settings](geode::utils::web::WebResponse response) mutable {
+            auto result = AIPlanner::parse(settings, response);
+            if (!result.success) {
+                auto fallback = LevelBuilder::generate(this->m_editor, settings, nullptr);
+                fallback.message = "Plan IA no disponible; se usó el fallback local. " + result.message
+                    + "\n" + fallback.message;
+                if (this->m_statusLabel) {
+                    this->m_statusLabel->setString("La IA falló; usando fallback local...");
+                }
+                this->showReport(fallback);
                 return;
             }
-            auto report = LevelBuilder::generate(editor, GeneratorSettings::load());
-            std::stringstream message;
-            message << report.message
-                    << "\nCreated: " << report.created
-                    << "\nSkipped: " << report.skipped
-                    << "\nSections: " << report.sections
-                    << "\nScore: " << static_cast<int>(report.evaluation.score * 100.f) << "%"
-                    << "\nAudio: " << report.audioSource;
-            FLAlertLayer::create("AI Layout Studio", message.str().c_str(), "OK")->show();
+
+            if (this->m_statusLabel) {
+                this->m_statusLabel->setString("Plan IA recibido; generando layout...");
+            }
+            auto plan = std::move(result.plan);
+            auto report = LevelBuilder::generate(this->m_editor, settings, &plan);
+            report.message = std::string("Proveedor IA: ")
+                + AIPlanner::providerName(AIPlanner::providerFromInt(settings.aiProvider))
+                + ".\n" + report.message;
+            if (this->m_statusLabel) {
+                this->m_statusLabel->setString("Generación terminada.");
+            }
+            this->showReport(report);
+        }
+    );
+}
+
+void GeneratorPopup::onGenerate(CCObject*) {
+    auto settings = GeneratorSettings::load();
+    geode::createQuickPopup(
+        "Generar nivel",
+        "El layout actual se guardará y será reemplazado. ¿Continuar?",
+        "Cancelar",
+        "Generar",
+        [this, settings](auto, bool confirmed) {
+            if (confirmed) {
+                this->runGeneration(settings);
+            }
         }
     );
 }
 
 void GeneratorPopup::onRestore(CCObject*) {
     if (!BackupManager::hasBackup()) {
-        FLAlertLayer::create("AI Layout Studio", "No in-memory backup is available.", "OK")->show();
+        FLAlertLayer::create("AI Layout Studio", "No hay una copia de seguridad en memoria.", "Aceptar")->show();
         return;
     }
 
     geode::createQuickPopup(
-        "Restore backup",
-        "Restore the layout captured before the last generation?",
-        "Cancel",
-        "Restore",
+        "Restaurar copia",
+        "¿Restaurar el layout guardado antes de la última generación?",
+        "Cancelar",
+        "Restaurar",
         [editor = m_editor](auto, bool confirmed) {
             if (!confirmed) {
                 return;
@@ -122,8 +176,8 @@ void GeneratorPopup::onRestore(CCObject*) {
             auto restored = LevelBuilder::restoreBackup(editor);
             FLAlertLayer::create(
                 "AI Layout Studio",
-                restored ? "Backup restored." : "Backup restoration failed.",
-                "OK"
+                restored ? "Copia restaurada." : "Falló la restauración de la copia.",
+                "Aceptar"
             )->show();
         }
     );

@@ -1,4 +1,5 @@
 #include "SongSelector.hpp"
+#include "AIPlanner.hpp"
 
 #include <array>
 #include <charconv>
@@ -32,7 +33,8 @@ int SongSelector::chooseOfficialTrack(GeneratorSettings const& settings, int sec
 SongSelection SongSelector::apply(
     LevelEditorLayer* editor,
     GeneratorSettings const& settings,
-    int sectionCount
+    int sectionCount,
+    LevelPlan const* aiPlan
 ) {
     SongSelection selection;
     if (!editor || !editor->m_level) {
@@ -43,12 +45,18 @@ SongSelection SongSelector::apply(
     auto* level = editor->m_level;
     auto requestedCustomSong = parseCustomSongID(settings.songID);
     auto existingCustomSong = level->m_songID > 0 ? level->m_songID : 0;
+    auto planCustomSong = aiPlan ? parseCustomSongID(aiPlan->songID) : 0;
+    auto planWantsCustom = aiPlan && aiPlan->songStrategy == "custom" && planCustomSong > 0;
+    auto planWantsOfficial = aiPlan && aiPlan->songStrategy == "official";
     auto wantsCustomSong = settings.songSource == SongSource::Custom
-        || (settings.songSource == SongSource::Auto && (requestedCustomSong > 0 || existingCustomSong > 0));
+        || (settings.songSource == SongSource::Auto && (planCustomSong > 0 || requestedCustomSong > 0 || existingCustomSong > 0)
+            && !planWantsOfficial);
 
-    if (wantsCustomSong && (requestedCustomSong > 0 || existingCustomSong > 0)) {
+    if (wantsCustomSong && (planCustomSong > 0 || requestedCustomSong > 0 || existingCustomSong > 0)) {
         selection.usesCustomSong = true;
-        selection.customSongID = requestedCustomSong > 0 ? requestedCustomSong : existingCustomSong;
+        selection.customSongID = settings.songSource == SongSource::Auto && planWantsCustom
+            ? planCustomSong
+            : (requestedCustomSong > 0 ? requestedCustomSong : existingCustomSong);
         level->m_songID = selection.customSongID;
         level->m_audioTrack = 0;
         selection.description = "Canción personalizada seleccionada automáticamente: ID "
@@ -57,7 +65,9 @@ SongSelection SongSelector::apply(
         return selection;
     }
 
-    selection.officialTrack = chooseOfficialTrack(settings, sectionCount);
+    selection.officialTrack = planWantsOfficial && aiPlan
+        ? std::clamp(aiPlan->officialTrack, 1, 12)
+        : chooseOfficialTrack(settings, sectionCount);
     level->m_songID = 0;
     level->m_audioTrack = selection.officialTrack;
     selection.description = "Pista oficial seleccionada automáticamente: "

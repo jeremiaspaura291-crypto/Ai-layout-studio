@@ -28,12 +28,12 @@ for token in ("project(AILayoutStudio", "setup_geode_mod", "GEODE_SDK", "src/*.c
 sources = sorted((root / "src").glob("*.cpp"))
 headers = sorted((root / "src").glob("*.hpp"))
 expected_sources = {
-    "AudioAnalyzer.cpp", "BackupManager.cpp", "GameplayEvaluator.cpp", "GeneratorPopup.cpp",
+    "AIPlanner.cpp", "AudioAnalyzer.cpp", "BackupManager.cpp", "GameplayEvaluator.cpp", "GeneratorPopup.cpp",
     "LevelBuilder.cpp", "Main.cpp", "PatternGenerator.cpp", "SongSelector.cpp",
     "SpanishLocalization.cpp", "SpanishLocalizationHooks.cpp",
 }
 expected_headers = {
-    "AudioAnalyzer.hpp", "BackupManager.hpp", "GameplayEvaluator.hpp", "GeneratorPopup.hpp",
+    "AIPlanner.hpp", "AudioAnalyzer.hpp", "BackupManager.hpp", "GameplayEvaluator.hpp", "GeneratorPopup.hpp",
     "GeneratorSettings.hpp", "LevelBuilder.hpp", "PatternGenerator.hpp", "SongSelector.hpp",
     "SpanishLocalization.hpp",
 }

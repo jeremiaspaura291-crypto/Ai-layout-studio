@@ -8,6 +8,8 @@
 
 namespace ailayout {
 
+struct LevelPlan;
+
 struct GenerationReport {
     bool success = false;
     int created = 0;
@@ -22,7 +24,11 @@ struct GenerationReport {
 
 class LevelBuilder {
 public:
-    static GenerationReport generate(LevelEditorLayer* editor, GeneratorSettings const& settings);
+    static GenerationReport generate(
+        LevelEditorLayer* editor,
+        GeneratorSettings const& settings,
+        LevelPlan const* aiPlan = nullptr
+    );
     static bool restoreBackup(LevelEditorLayer* editor);
 };
 
