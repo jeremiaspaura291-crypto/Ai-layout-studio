@@ -13,8 +13,10 @@ struct GenerationReport {
     int created = 0;
     int skipped = 0;
     int sections = 0;
+    int triggers = 0;
     EvaluationResult evaluation;
     std::string audioSource;
+    std::string songSelection;
     std::string message;
 };
 

@@ -27,10 +27,22 @@ for token in ("project(AILayoutStudio", "setup_geode_mod", "GEODE_SDK", "src/*.c
 
 sources = sorted((root / "src").glob("*.cpp"))
 headers = sorted((root / "src").glob("*.hpp"))
-if len(sources) != 7:
-    errors.append(f"se esperaban 7 .cpp y hay {len(sources)}")
-if len(headers) != 7:
-    errors.append(f"se esperaban 7 .hpp y hay {len(headers)}")
+expected_sources = {
+    "AudioAnalyzer.cpp", "BackupManager.cpp", "GameplayEvaluator.cpp", "GeneratorPopup.cpp",
+    "LevelBuilder.cpp", "Main.cpp", "PatternGenerator.cpp", "SongSelector.cpp",
+    "SpanishLocalization.cpp", "SpanishLocalizationHooks.cpp",
+}
+expected_headers = {
+    "AudioAnalyzer.hpp", "BackupManager.hpp", "GameplayEvaluator.hpp", "GeneratorPopup.hpp",
+    "GeneratorSettings.hpp", "LevelBuilder.hpp", "PatternGenerator.hpp", "SongSelector.hpp",
+    "SpanishLocalization.hpp",
+}
+actual_sources = {path.name for path in sources}
+actual_headers = {path.name for path in headers}
+if actual_sources != expected_sources:
+    errors.append(f"fuentes inesperadas o faltantes: {sorted(actual_sources ^ expected_sources)}")
+if actual_headers != expected_headers:
+    errors.append(f"headers inesperados o faltantes: {sorted(actual_headers ^ expected_headers)}")
 if (root / "src" / "main.cpp").exists():
     errors.append("queda el main.cpp de plantilla duplicado")
 
@@ -38,7 +50,7 @@ all_text = "\n".join(path.read_text() for path in sources + headers)
 for forbidden in ("TODO INVENTED API", "FakeGeometryDashClass"):
     if forbidden in all_text:
         errors.append(f"referencia prohibida: {forbidden}")
-for required in ("createObject(", "LevelEditorLayer::get", "getLevelString", "createObjectsFromString"):
+for required in ("createObject(", "LevelEditorLayer::get", "getLevelString", "createObjectsFromString", "dirtifyTriggers", "m_audioTrack", "CCLabelBMFont"):
     if required not in all_text:
         errors.append(f"no aparece API requerida: {required}")
 

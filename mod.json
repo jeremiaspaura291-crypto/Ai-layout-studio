@@ -5,9 +5,9 @@
     },
     "id": "manus.ai-layout-studio",
     "name": "AI Layout Studio",
-    "version": "v0.2.0",
+    "version": "v0.3.0",
     "developer": "Manus",
-    "description": "Generador procedural de layouts para el editor de Geometry Dash, orientado a sincronizacion musical y Android.",
+    "description": "Generador procedural con localización al español, patrones musicales, triggers visuales y selección automática de canción para el editor de Geometry Dash.",
     "dependencies": {
         "geode.node-ids": ">=v1.23.3"
     },
@@ -68,9 +68,17 @@
             "min": 0,
             "max": 10
         },
+        "song-source": {
+            "name": "Fuente de canción",
+            "description": "0 Automática: conserva una custom válida o elige oficial; 1 Oficial; 2 Personalizada mediante Song ID.",
+            "type": "int",
+            "default": 0,
+            "min": 0,
+            "max": 2
+        },
         "song-id": {
             "name": "Song ID",
-            "description": "ID de cancion opcional para la futura integracion con audio; vacio usa la musica del nivel actual.",
+            "description": "ID de canción personalizada opcional. En modo automático se prioriza este ID; vacío reutiliza una custom existente o elige una oficial.",
             "type": "string",
             "default": ""
         },

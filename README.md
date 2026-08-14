@@ -1,14 +1,20 @@
 # AI Layout Studio
 
-**AI Layout Studio** es un mod de Geode Android para Geometry Dash 2.2081 que añade al editor un generador procedural de layouts por secciones. La primera versión prioriza compatibilidad, estabilidad y recuperación segura antes que cantidad de objetos o funciones decorativas.
+**AI Layout Studio** es un mod de Geode para Geometry Dash Android 2.2081. Añade un botón `AI` al editor que genera layouts por secciones musicales, conserva un backup en memoria y permite restaurar el nivel anterior.
 
-> El proyecto no utiliza objetos aleatorios sin estructura. Cada objeto planificado se deriva de un evento temporal, de la energía de una sección y de reglas de espaciado asociadas a la dificultad y al estilo.
+> La generación es determinista: organiza el gameplay en frases de cuatro beats y no coloca objetos de forma aleatoria.
 
-## Estado de la versión v0.1.0
+## Estado de la versión v0.3.0
 
-La versión incluida en este repositorio es un **MVP funcional de arquitectura vertical**. Añade el botón `AI` al editor, muestra un popup de configuración, lee los parámetros de Geode, genera por secciones, evalúa espaciado/variedad/seguridad, reintenta con menor densidad cuando la evaluación es deficiente, crea objetos mediante `LevelEditorLayer::createObject` y conserva un backup en memoria antes de reemplazar el layout.
+La versión actual implementa patrones de gameplay por frases, plataformas contiguas, escalones, zonas de aterrizaje, spikes rítmicos y arcos con orbs. También incorpora Color y Pulse Triggers para reforzar visualmente cada frase, además de la selección automática de canción y una capa de localización visible al español.
 
-El analizador musical de esta primera versión trabaja con una rejilla temporal de 120 BPM y declara explícitamente que es un fallback. Geode Android expone reproducción, tiempo y metering de FMOD, pero no ofrece en estos bindings una ruta portable y completa para leer el PCM entero de la canción, ejecutar una FFT offline y recuperar onsets históricos dentro del editor. El código deja el modelo `MusicTimeline` preparado para conectar posteriormente un adaptador PCM/FFT sin cambiar el generador ni el evaluador.
+| Área | Implementado |
+|---|---|
+| Generación | Motivos por sección, estilo, dificultad y energía; evaluación estática de espaciado y variedad |
+| Triggers | Color Trigger y Pulse Trigger sincronizados a frases; no usa Spawn, cámara ni física compleja |
+| Canciones | Selección automática de pista oficial, reutilización de custom existente o uso de Song ID manual |
+| Español | Botones, mensajes de intento, resultados y nombres oficiales conocidos renderizados en etiquetas Cocos2d |
+| Seguridad | Backup en memoria antes de generar y restauración desde el popup |
 
 ## Compatibilidad objetivo
 
@@ -16,42 +22,46 @@ El analizador musical de esta primera versión trabaja con una rejilla temporal 
 |---|---|
 | Plataforma | Geometry Dash Android |
 | Loader/SDK | Geode v5.9.0 |
-| Geometry Dash | 2.2081 |
-| Arquitectura | C++23 + CMake + Geode SDK |
-| ABIs previstas | `android64` y, cuando el toolchain esté disponible, `android32` |
-| Dependencias | `geode.node-ids >= v1.23.3` |
+| Juego | Geometry Dash 2.2081 |
+| Arquitecturas | `android32` y `android64` |
+| Toolchain | C++23, CMake, Android NDK y Geode CLI |
+| Dependencia | `geode.node-ids >= v1.23.3` |
 
-## Estructura
+## Configuración de canción
 
-| Archivo | Responsabilidad |
-|---|---|
-| `src/Main.cpp` | Hook de `EditorUI::init` y botón de acceso |
-| `src/GeneratorPopup.*` | Popup de configuración, confirmación y restauración |
-| `src/GeneratorSettings.hpp` | Presets, límites y lectura de settings |
-| `src/AudioAnalyzer.*` | Timeline de eventos, secciones y fallback musical |
-| `src/PatternGenerator.*` | Patrones deterministas por energía, estilo y dificultad |
-| `src/GameplayEvaluator.*` | Evaluación estática y puntuación |
-| `src/LevelBuilder.*` | Backup, generación adaptativa y creación real de objetos |
-| `src/BackupManager.*` | Restauración en memoria del level string |
-| `mod.json` | Metadatos y configuración del mod |
-| `CMakeLists.txt` | Integración con el SDK oficial de Geode |
+El ajuste **Fuente de canción** controla el comportamiento del generador. El modo `0` automático usa el Song ID escrito en la configuración si es válido; si no existe, conserva una canción personalizada ya asignada al nivel; y, si tampoco hay una, selecciona una pista oficial. El modo `1` fuerza una pista oficial y el modo `2` requiere un Song ID personalizado válido.
+
+El mod no descarga música ni consulta catálogos externos. La canción personalizada debe estar disponible en Geometry Dash para que pueda reproducirse durante el playtest.
+
+## Localización al español
+
+La localización se aplica al texto visible que se renderiza mediante `CCLabelBMFont` y `CCLabelTTF`. Traduce cadenas conocidas de la interfaz sin alterar level strings, nombres creados por jugadores, descripciones, IDs ni contenido de otros mods. Esto evita corromper datos de niveles al ofrecer una interfaz en español.
 
 ## Uso
 
-Instala el mod compilado en la carpeta de mods de Geode Android, abre un nivel editable en el editor y pulsa el botón `AI`. Los parámetros se cambian desde la configuración del mod de Geode. `GENERATE LEVEL` solicita confirmación, crea un backup en memoria y solo después reemplaza los objetos. `RESTORE BACKUP` recupera el estado capturado antes de la última generación.
+Instala el paquete `.geode` universal en la carpeta de mods de Geode, abre un nivel editable y pulsa el botón `AI`. Configura dificultad, estilo, densidad, sincronización, fuente de canción y Song ID desde los settings del mod. `GENERATE LEVEL` solicita confirmación y crea un backup antes de reemplazar el layout; `RESTORE BACKUP` recupera el estado previo en la sesión actual.
 
-La generación inicial usa bloques, spikes y orbs amarillos con claves de objeto verificadas en los bindings 2.2081. Los modos de juego, portales, triggers y lectura de audio real están modelados como extensiones futuras; no se presentan como implementados cuando la versión actual no los realiza.
+## Estructura
+
+| Ruta | Responsabilidad |
+|---|---|
+| `src/Main.cpp` | Hook de `EditorUI` y botón de entrada |
+| `src/GeneratorPopup.*` | Popup de generación y restauración |
+| `src/PatternGenerator.*` | Gramática de gameplay y planificación de triggers |
+| `src/LevelBuilder.*` | Creación de objetos, configuración de triggers y reporte |
+| `src/SongSelector.*` | Selección oficial/custom de música |
+| `src/SpanishLocalization.*` | Diccionario y sustitución de texto visible |
+| `src/GameplayEvaluator.*` | Revisión estática de inputs y variedad |
+| `src/BackupManager.*` | Backup/restauración del level string |
 
 ## Compilación Android
 
-Consulta `ANDROID_BUILD.md`. La compilación requiere el Geode CLI, el Android NDK y los binarios Android del SDK. En este entorno de desarrollo no están instalados CMake, el Geode CLI ni el NDK, por lo que no se afirma una compilación Android local como resultado de esta entrega.
+Consulta [ANDROID_BUILD.md](ANDROID_BUILD.md). La versión v0.3.0 se compiló en modo Release para Android32 y Android64 con los binarios Android de Geode, y se fusionó en un paquete universal. Consulta [CHANGELOG_v0.3.0.md](CHANGELOG_v0.3.0.md) para los detalles y limitaciones.
 
-## Referencias oficiales
+## Referencias
 
 - [Geode Docs](https://docs.geode-sdk.org/)
 - [Crear y compilar un mod](https://docs.geode-sdk.org/getting-started/create-mod/)
 - [Configuración de `mod.json`](https://docs.geode-sdk.org/mods/configuring/)
-- [Settings](https://docs.geode-sdk.org/mods/settings/)
-- [Popups](https://docs.geode-sdk.org/tutorials/popup/)
-- [Buttons](https://docs.geode-sdk.org/tutorials/buttons/)
 - [Bindings oficiales](https://github.com/geode-sdk/bindings)
+- [Geometry Dash Editor Guide](https://www.robtopgames.com/files/GDEditor.pdf)

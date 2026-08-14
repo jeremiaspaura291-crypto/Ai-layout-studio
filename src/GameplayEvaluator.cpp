@@ -25,6 +25,9 @@ EvaluationResult GameplayEvaluator::evaluate(
     for (auto const& section : sections) {
         for (auto const& object : section.objects) {
             ++totalObjects;
+            if (object.trigger != PlannedTrigger::None) {
+                continue;
+            }
             supportsByPhrase[object.phraseIndex] += object.isSupport ? 1 : 0;
             objectKinds.insert(object.objectKey);
             motifReasons.insert(object.reason);

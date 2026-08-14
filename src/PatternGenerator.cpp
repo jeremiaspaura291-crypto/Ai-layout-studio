@@ -34,7 +34,14 @@ void PatternGenerator::addSupport(
             return;
         }
     }
-    output.objects.push_back({ObjectKey::BasicBlock, time, y, 0.f, true, phraseIndex, reason});
+    PlannedObject object;
+    object.objectKey = ObjectKey::BasicBlock;
+    object.time = time;
+    object.y = y;
+    object.isSupport = true;
+    object.phraseIndex = phraseIndex;
+    object.reason = reason;
+    output.objects.push_back(std::move(object));
 }
 
 void PatternGenerator::addSpike(
@@ -44,7 +51,13 @@ void PatternGenerator::addSpike(
     int phraseIndex,
     char const* reason
 ) {
-    output.objects.push_back({ObjectKey::Spike, time, y, 0.f, false, phraseIndex, reason});
+    PlannedObject object;
+    object.objectKey = ObjectKey::Spike;
+    object.time = time;
+    object.y = y;
+    object.phraseIndex = phraseIndex;
+    object.reason = reason;
+    output.objects.push_back(std::move(object));
 }
 
 void PatternGenerator::addOrb(
@@ -54,7 +67,50 @@ void PatternGenerator::addOrb(
     int phraseIndex,
     char const* reason
 ) {
-    output.objects.push_back({ObjectKey::YellowOrb, time, y, 0.f, false, phraseIndex, reason});
+    PlannedObject object;
+    object.objectKey = ObjectKey::YellowOrb;
+    object.time = time;
+    object.y = y;
+    object.phraseIndex = phraseIndex;
+    object.reason = reason;
+    output.objects.push_back(std::move(object));
+}
+
+void PatternGenerator::addColorTrigger(
+    PlannedSection& output,
+    float time,
+    int phraseIndex,
+    cocos2d::ccColor3B color
+) {
+    PlannedObject trigger;
+    trigger.objectKey = ObjectKey::ColorTrigger;
+    trigger.time = time;
+    trigger.y = 330.f;
+    trigger.phraseIndex = phraseIndex;
+    trigger.trigger = PlannedTrigger::Color;
+    trigger.triggerColor = color;
+    trigger.triggerDuration = 0.65f;
+    trigger.reason = "section color transition";
+    output.objects.push_back(std::move(trigger));
+}
+
+void PatternGenerator::addPulseTrigger(
+    PlannedSection& output,
+    float time,
+    int phraseIndex,
+    cocos2d::ccColor3B color,
+    float duration
+) {
+    PlannedObject trigger;
+    trigger.objectKey = ObjectKey::PulseTrigger;
+    trigger.time = time;
+    trigger.y = 360.f;
+    trigger.phraseIndex = phraseIndex;
+    trigger.trigger = PlannedTrigger::Pulse;
+    trigger.triggerColor = color;
+    trigger.triggerDuration = duration;
+    trigger.reason = "phrase pulse accent";
+    output.objects.push_back(std::move(trigger));
 }
 
 PatternGenerator::Motif PatternGenerator::chooseMotif(
@@ -251,6 +307,20 @@ std::vector<PlannedSection> PatternGenerator::generate(
             }
             auto motif = chooseMotif(section, settings, globalPhrase);
             appendMotif(output, motif, start, beat, globalPhrase, settings);
+
+            static const std::array<cocos2d::ccColor3B, 5> palette = {{
+                {77, 166, 255},
+                {168, 97, 255},
+                {255, 102, 153},
+                {255, 178, 70},
+                {71, 225, 169},
+            }};
+            auto colorIndex = static_cast<size_t>((globalPhrase + static_cast<int>(settings.style)) % static_cast<int>(palette.size()));
+            auto color = palette.at(colorIndex);
+            addColorTrigger(output, start + 0.03f, globalPhrase, color);
+            if (settings.musicSync >= 4) {
+                addPulseTrigger(output, start + beat * 2.f, globalPhrase, color, std::clamp(beat * 0.55f, 0.18f, 0.45f));
+            }
             ++globalPhrase;
         }
 

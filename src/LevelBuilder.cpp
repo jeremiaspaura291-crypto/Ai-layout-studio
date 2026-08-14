@@ -2,9 +2,41 @@
 
 #include "BackupManager.hpp"
 #include "PatternGenerator.hpp"
+#include "SongSelector.hpp"
 
 #include <algorithm>
 #include <utility>
+
+namespace {
+
+constexpr int kGeneratedColorChannel = 1;
+
+void configureGeneratedTrigger(GameObject* object, ailayout::PlannedObject const& planned) {
+    if (!object || planned.trigger == ailayout::PlannedTrigger::None) {
+        return;
+    }
+
+    auto* trigger = static_cast<EffectGameObject*>(object);
+    if (planned.trigger == ailayout::PlannedTrigger::Color) {
+        trigger->m_targetColor = kGeneratedColorChannel;
+        trigger->m_triggerTargetColor = planned.triggerColor;
+        trigger->m_duration = planned.triggerDuration;
+        trigger->m_usesBlending = true;
+        return;
+    }
+
+    trigger->m_targetGroupID = kGeneratedColorChannel;
+    trigger->m_pulseTargetType = 0;
+    trigger->m_triggerTargetColor = planned.triggerColor;
+    trigger->m_fadeInDuration = planned.triggerDuration * 0.25f;
+    trigger->m_holdDuration = planned.triggerDuration * 0.50f;
+    trigger->m_fadeOutDuration = planned.triggerDuration * 0.25f;
+    trigger->m_pulseMode = 0;
+    trigger->m_pulseMainOnly = false;
+    trigger->m_pulseDetailOnly = false;
+}
+
+} // namespace
 
 namespace ailayout {
 
@@ -50,10 +82,17 @@ GenerationReport LevelBuilder::generate(LevelEditorLayer* editor, GeneratorSetti
             if (object.rotation != 0.f) {
                 created->setRotation(object.rotation);
             }
+            if (object.trigger != PlannedTrigger::None) {
+                configureGeneratedTrigger(created, object);
+                ++report.triggers;
+            }
             ++report.created;
         }
     }
 
+    auto song = SongSelector::apply(editor, settings, report.sections);
+    report.songSelection = song.description;
+    editor->dirtifyTriggers();
     editor->updateGameObjects();
     editor->updateEditor(0.f);
 
@@ -61,7 +100,9 @@ GenerationReport LevelBuilder::generate(LevelEditorLayer* editor, GeneratorSetti
     report.audioSource = timeline.source;
     report.success = report.created > 0;
     report.message = report.success
-        ? "Generación terminada por secciones; el backup permanece disponible en memoria."
+        ? "Generación terminada: " + std::to_string(report.triggers)
+            + " triggers añadidos. " + report.songSelection
+            + " El backup permanece disponible en memoria."
         : "No se pudo crear ningún objeto; restaura el backup si el editor quedó vacío.";
     return report;
 }

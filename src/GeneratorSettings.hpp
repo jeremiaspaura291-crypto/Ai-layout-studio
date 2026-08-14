@@ -29,6 +29,12 @@ enum class Style : int {
     Balanced,
 };
 
+enum class SongSource : int {
+    Auto = 0,
+    Official,
+    Custom,
+};
+
 struct GeneratorSettings {
     Difficulty difficulty = Difficulty::Hard;
     Style style = Style::Balanced;
@@ -38,6 +44,7 @@ struct GeneratorSettings {
     int modeChanges = 3;
     int transitions = 8;
     bool backupBeforeGenerate = true;
+    SongSource songSource = SongSource::Auto;
     std::string songID;
 
     static GeneratorSettings load() {
@@ -58,6 +65,7 @@ struct GeneratorSettings {
         out.variation = clampSetting("variation", 7, 0, 10);
         out.modeChanges = clampSetting("mode-changes", 3, 0, 10);
         out.transitions = clampSetting("transitions", 8, 0, 10);
+        out.songSource = static_cast<SongSource>(clampSetting("song-source", 0, 0, 2));
         out.backupBeforeGenerate = mod->getSettingValue<bool>("backup-on-generate");
         out.songID = mod->getSettingValue<std::string>("song-id");
         return out;

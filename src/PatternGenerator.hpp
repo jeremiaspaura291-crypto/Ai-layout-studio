@@ -13,7 +13,15 @@ namespace ObjectKey {
     constexpr int BasicBlock = 1;
     constexpr int Spike = 8;
     constexpr int YellowOrb = 36;
+    constexpr int ColorTrigger = 899;
+    constexpr int PulseTrigger = 1006;
 }
+
+enum class PlannedTrigger {
+    None,
+    Color,
+    Pulse,
+};
 
 struct PlannedObject {
     int objectKey = ObjectKey::BasicBlock;
@@ -22,6 +30,9 @@ struct PlannedObject {
     float rotation = 0.f;
     bool isSupport = false;
     int phraseIndex = 0;
+    PlannedTrigger trigger = PlannedTrigger::None;
+    cocos2d::ccColor3B triggerColor = {255, 255, 255};
+    float triggerDuration = 0.f;
     std::string reason;
 };
 
@@ -62,6 +73,8 @@ private:
     static void addSupport(PlannedSection& output, float time, float y, int phraseIndex, char const* reason);
     static void addSpike(PlannedSection& output, float time, float y, int phraseIndex, char const* reason);
     static void addOrb(PlannedSection& output, float time, float y, int phraseIndex, char const* reason);
+    static void addColorTrigger(PlannedSection& output, float time, int phraseIndex, cocos2d::ccColor3B color);
+    static void addPulseTrigger(PlannedSection& output, float time, int phraseIndex, cocos2d::ccColor3B color, float duration);
     static void appendMotif(
         PlannedSection& output,
         Motif motif,
