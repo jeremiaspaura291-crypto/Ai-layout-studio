@@ -5,9 +5,9 @@
     },
     "id": "manus.ai-layout-studio",
     "name": "AI Layout Studio",
-    "version": "v0.5.0",
+    "version": "v0.6.0",
     "developer": "Manus",
-    "description": "Generador de layouts jugables sincronizados con música mediante planificación IA opcional, modos de juego, decoración, drops, triggers y selección automática de canción para el editor de Geometry Dash.",
+    "description": "AI-Pal: compañero conversacional de Geometry Dash para consejos de gameplay, práctica, conversación y creación de niveles, con generador musical IA opcional.",
     "dependencies": {
         "geode.node-ids": ">=v1.23.3"
     },
@@ -153,6 +153,18 @@
             "description": "Conserva en memoria el texto del nivel antes de modificar el editor.",
             "type": "bool",
             "default": true
+        },
+        "ai-pal-enabled": {
+            "name": "Activar AI-Pal",
+            "description": "Muestra el compañero conversacional en el editor y durante la pausa del gameplay.",
+            "type": "bool",
+            "default": true
+        },
+        "ai-pal-auto-tip": {
+            "name": "Consejo automático tras una muerte",
+            "description": "Registra la muerte para que AI-Pal pueda analizarla; no abre ventanas automáticamente.",
+            "type": "bool",
+            "default": false
         },
         "ai-provider": {
             "name": "Proveedor de IA",

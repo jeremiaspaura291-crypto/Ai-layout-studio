@@ -28,14 +28,14 @@ for token in ("project(AILayoutStudio", "setup_geode_mod", "GEODE_SDK", "src/*.c
 sources = sorted((root / "src").glob("*.cpp"))
 headers = sorted((root / "src").glob("*.hpp"))
 expected_sources = {
-    "AIPlanner.cpp", "AudioAnalyzer.cpp", "BackupManager.cpp", "GameplayEvaluator.cpp", "GeneratorPopup.cpp",
-    "LevelBuilder.cpp", "Main.cpp", "PatternGenerator.cpp", "SongSelector.cpp",
-    "SpanishLocalization.cpp", "SpanishLocalizationHooks.cpp",
+    "AIPal.cpp", "AIPalHooks.cpp", "AIPlanner.cpp", "AudioAnalyzer.cpp", "BackupManager.cpp",
+    "GameplayEvaluator.cpp", "GeneratorPopup.cpp", "LevelBuilder.cpp", "Main.cpp",
+    "PatternGenerator.cpp", "SongSelector.cpp", "SpanishLocalization.cpp", "SpanishLocalizationHooks.cpp",
 }
 expected_headers = {
-    "AIPlanner.hpp", "AudioAnalyzer.hpp", "BackupManager.hpp", "GameplayEvaluator.hpp", "GeneratorPopup.hpp",
-    "GeneratorSettings.hpp", "LevelBuilder.hpp", "PatternGenerator.hpp", "SongSelector.hpp",
-    "SpanishLocalization.hpp",
+    "AIPal.hpp", "AIPlanner.hpp", "AudioAnalyzer.hpp", "BackupManager.hpp", "GameplayEvaluator.hpp",
+    "GeneratorPopup.hpp", "GeneratorSettings.hpp", "LevelBuilder.hpp", "PatternGenerator.hpp",
+    "SongSelector.hpp", "SpanishLocalization.hpp",
 }
 actual_sources = {path.name for path in sources}
 actual_headers = {path.name for path in headers}
@@ -50,7 +50,7 @@ all_text = "\n".join(path.read_text() for path in sources + headers)
 for forbidden in ("TODO INVENTED API", "FakeGeometryDashClass"):
     if forbidden in all_text:
         errors.append(f"referencia prohibida: {forbidden}")
-for required in ("createObject(", "LevelEditorLayer::get", "getLevelString", "createObjectsFromString", "dirtifyTriggers", "m_audioTrack", "CCLabelBMFont"):
+for required in ("createObject(", "LevelEditorLayer", "getLevelString", "createObjectsFromString", "dirtifyTriggers", "m_audioTrack", "CCLabelBMFont", "WebRequest", "PlayLayer", "PauseLayer"):
     if required not in all_text:
         errors.append(f"no aparece API requerida: {required}")
 

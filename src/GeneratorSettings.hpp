@@ -79,6 +79,8 @@ struct GeneratorSettings {
     StartSpeed startSpeed = StartSpeed::Normal;
     SpeedChangeMode speedChanges = SpeedChangeMode::EverySection;
     bool removeGround = false;
+    bool aiPalEnabled = true;
+    bool aiPalAutoTip = false;
     std::string backgroundColor = "#132033";
     std::string groundColor = "#334A64";
     std::string middleGroundColor = "#203044";
@@ -117,6 +119,8 @@ struct GeneratorSettings {
         out.startSpeed = static_cast<StartSpeed>(clampSetting("start-speed", 0, 0, 4));
         out.speedChanges = static_cast<SpeedChangeMode>(clampSetting("speed-changes", 1, 0, 3));
         out.removeGround = mod->getSettingValue<bool>("remove-ground");
+        out.aiPalEnabled = mod->getSettingValue<bool>("ai-pal-enabled");
+        out.aiPalAutoTip = mod->getSettingValue<bool>("ai-pal-auto-tip");
         out.backgroundColor = mod->getSettingValue<std::string>("background-color");
         out.groundColor = mod->getSettingValue<std::string>("ground-color");
         out.middleGroundColor = mod->getSettingValue<std::string>("middleground-color");

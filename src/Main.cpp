@@ -1,41 +1,40 @@
-#include "GeneratorPopup.hpp"
-
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
 
+#include "AIPal.hpp"
+
 using namespace geode::prelude;
 
-class $modify(AILayoutEditorUI, EditorUI) {
+class $modify(AIPalEditorUI, EditorUI) {
     bool init(LevelEditorLayer* editorLayer) {
         if (!EditorUI::init(editorLayer)) {
             return false;
         }
 
         auto menu = CCMenu::create();
-        menu->setID("ai-layout-studio-menu"_spr);
-        menu->setPosition(CCDirector::sharedDirector()->getWinSize().width - 54.f,
-                           CCDirector::sharedDirector()->getWinSize().height - 42.f);
+        menu->setID("ai-pal-menu"_spr);
+        menu->setPosition(
+            CCDirector::sharedDirector()->getWinSize().width - 58.f,
+            CCDirector::sharedDirector()->getWinSize().height - 42.f
+        );
         menu->setZOrder(1000);
 
         auto button = CCMenuItemSpriteExtra::create(
-            ButtonSprite::create("AI"),
+            ButtonSprite::create("AI-PAL"),
             this,
-            menu_selector(AILayoutEditorUI::onAILayoutStudio)
+            menu_selector(AIPalEditorUI::onAIPal)
         );
-        button->setID("ai-layout-studio-button"_spr);
+        button->setID("ai-pal-button"_spr);
         menu->addChild(button);
         this->addChild(menu);
         return true;
     }
 
-    void onAILayoutStudio(CCObject*) {
-        auto popup = ailayout::GeneratorPopup::create(LevelEditorLayer::get());
-        if (popup) {
-            popup->show();
-        }
+    void onAIPal(CCObject*) {
+        ailayout::AIPal::openForEditor(this->m_editorLayer);
     }
 };
 
 $on_mod(Loaded) {
-    log::info("AI Layout Studio loaded for Geometry Dash Android 2.2081");
+    log::info("AI-Pal loaded for Geometry Dash Android 2.2081");
 }

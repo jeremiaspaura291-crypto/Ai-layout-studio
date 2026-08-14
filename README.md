@@ -1,12 +1,12 @@
-# AI Layout Studio
+# AI Layout Studio / AI-Pal
 
-**AI Layout Studio** es un mod de Geode para Geometry Dash Android 2.2081. Añade un botón con estilo del editor al nivel y genera layouts musicales deterministas con backup, restauración, planificación IA opcional y generación de objetos mediante APIs compatibles con Geode Android.
+**AI-Pal** es el compañero conversacional de AI Layout Studio para Geometry Dash Android 2.2081. Vive dentro del editor y aparece también durante la pausa de una partida. Puede conversar, dar consejos de práctica, registrar dónde moriste, explicar el editor y abrir el creador de niveles con IA musical.
 
-## Estado de la versión v0.5.0
+## Estado de la versión v0.6.0
 
-La v0.5.0 corrige el problema crítico de las versiones anteriores: el generador colocaba los primeros bloques en la altura del spawn del jugador. Ahora la pista empieza con una **ventana de entrada segura**, una base jugable en la coordenada de suelo compatible y ningún spike, pad, orb, portal o decoración peligrosa durante ese tramo inicial.
+La v0.6.0 mantiene y amplía la corrección crítica de v0.5.0: el problema crítico de las versiones anteriores: el generador colocaba los primeros bloques en la altura del spawn del jugador. Ahora la pista empieza con una **ventana de entrada segura**, una base jugable en la coordenada de suelo compatible y ningún spike, pad, orb, portal o decoración peligrosa durante ese tramo inicial.
 
-| Área | Implementado en v0.5.0 |
+| Área | Implementado en v0.6.0 |
 |---|---|
 | Spawn seguro | Pista de entrada protegida de 1,05 segundos; los objetos peligrosos no se crean encima del jugador al comenzar |
 | Gameplay | Bloques, spikes, plataformas, escalones, gaps, orbes y pads con motivos musicales estructurados |
@@ -18,6 +18,9 @@ La v0.5.0 corrige el problema crítico de las versiones anteriores: el generador
 | Efectos | Color Triggers para BG/G/MG, Pulse Triggers y cambios visuales sincronizados |
 | Colores | Fondo, suelo y middleground mediante colores hexadecimales configurables |
 | Ground | Opción **Quitar ground visual** para ocultar las capas del ground en el editor; la pista segura se conserva para evitar muertes instantáneas |
+| AI-Pal | Chat en español, conversación general, consejos, contexto de nivel, botón en editor y botón durante pausa |
+| Gameplay | Registro de última muerte, progreso, tiempo, saltos y objeto de colisión para orientar los consejos |
+| Creación | Botón **CREAR NIVEL** dentro de AI-Pal para abrir el generador musical existente |
 | IA | OpenAI/ChatGPT, Gemini, Claude y DeepSeek mediante BYOK; fallback local automático si no hay clave o red |
 | Seguridad | Backup antes de generar, saneamiento del plan IA, filtrado de la ventana inicial y restauración en memoria |
 
@@ -29,7 +32,11 @@ Los ajustes visibles del mod están en español. **Fuente de canción** usa `0` 
 
 Los colores se introducen como valores hexadecimales de siete caracteres, por ejemplo `#132033`. La opción de ground controla la visualización de las capas del editor y la política de soportes generados; no se fuerza un índice negativo no documentado del juego, porque la colisión base del ground y su representación visual son sistemas diferentes en Geometry Dash.
 
-## IA y BYOK
+## AI-Pal, IA y BYOK
+
+AI-Pal se abre desde el botón del editor o desde el botón AI-PAL de la pantalla de pausa. El botón **CONSEJO** solicita una recomendación basada en el nivel, progreso, tiempo de intento, saltos y última muerte registrada. El botón **CREAR NIVEL** abre el generador musical que ya incluye modos, pads, orbes, drops, decoración, canciones y velocidad.
+
+AI-Pal puede conversar sobre Geometry Dash y también sobre temas generales. Cuando se usa el proveedor Local responde con ayuda básica integrada; para una conversación amplia y contextual se configura una IA remota mediante BYOK.
 
 La IA no crea objetos directamente. `AIPlanner` envía el análisis de BPM, beats, energía y secciones al proveedor elegido y recibe un plan JSON con modos, motivos, drops, decoración y estrategia de canción. El mod valida y sanea ese plan antes de que `PatternGenerator` lo convierta en objetos permitidos.
 
@@ -48,7 +55,7 @@ Las claves API **no están incrustadas en el binario**. Cada usuario debe config
 
 ## Uso
 
-Instala el `.geode` universal en la carpeta de mods de Geode, abre un nivel editable y pulsa el botón `AI`. Configura los controles del mod o introduce el Song ID en el popup. Pulsa **GENERAR NIVEL**, confirma el backup y espera el informe. **RESTAURAR COPIA** devuelve el level string anterior mientras la sesión siga activa.
+Instala el `.geode` universal en la carpeta de mods de Geode, abre un nivel editable y pulsa el botón `AI`. Configura los controles del mod, introduce el Song ID en el popup o abre AI-Pal para conversar. Desde AI-Pal puedes pedir un consejo, hablar de cualquier tema o pulsar **CREAR NIVEL**. Para generar un layout, pulsa **GENERAR NIVEL**, confirma el backup y espera el informe. **RESTAURAR COPIA** devuelve el level string anterior mientras la sesión siga activa.
 
 La canción custom debe estar disponible en Geometry Dash para que pueda reproducirse durante el playtest. El mod no descarga música ni incorpora claves privadas.
 
@@ -56,7 +63,9 @@ La canción custom debe estar disponible en Geometry Dash para que pueda reprodu
 
 | Ruta | Responsabilidad |
 |---|---|
-| `src/Main.cpp` | Hook de `EditorUI` y botón de entrada |
+| `src/Main.cpp` | Hook de `EditorUI` y botón de entrada AI-Pal |
+| `src/AIPal.*` | Chat, contexto, consejos y popup del compañero |
+| `src/AIPalHooks.cpp` | Hooks de pausa y registro de muertes en PlayLayer |
 | `src/GeneratorPopup.*` | Popup, Song ID, generación asíncrona y restauración |
 | `src/GeneratorSettings.hpp` | Ajustes de gameplay, decoración, velocidad, colores y IA |
 | `src/AIPlanner.*` | Adaptadores OpenAI, Gemini, Claude, DeepSeek y fallback |
@@ -68,6 +77,9 @@ La canción custom debe estar disponible en Geometry Dash para que pueda reprodu
 | `src/SpanishLocalization.*` | Traducción visible de etiquetas conocidas |
 
 ## Compilación Android
+
+La v0.6.0 mantiene la compatibilidad objetivo de v0.5.0 y añade los hooks de `PauseLayer` y `PlayLayer` para AI-Pal. Las peticiones remotas solo se realizan cuando el usuario envía un mensaje o solicita un consejo; no hay polling continuo ni un proceso que controle la partida.
+
 
 ```bash
 cd /home/ubuntu/ai-layout-studio
