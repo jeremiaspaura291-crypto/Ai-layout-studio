@@ -8,10 +8,11 @@
 namespace ailayout {
 
 namespace {
-constexpr float kGroundY = 105.f;
-constexpr float kStep1Y = 135.f;
-constexpr float kStep2Y = 165.f;
-constexpr float kStep3Y = 195.f;
+// Geometry Dash object origins use a 30-unit grid; the playable ground is at Y=15.
+constexpr float kGroundY = 15.f;
+constexpr float kStep1Y = 45.f;
+constexpr float kStep2Y = 75.f;
+constexpr float kStep3Y = 105.f;
 constexpr float kOrbOffsetY = 78.f;
 
 float supportStep(float beat) {
@@ -29,6 +30,33 @@ int modeObjectKey(GameMode mode) {
         case GameMode::Swing: return ObjectKey::SwingPortal;
     }
     return ObjectKey::CubePortal;
+}
+
+int hexDigit(char value) {
+    if (value >= '0' && value <= '9') return value - '0';
+    if (value >= 'a' && value <= 'f') return value - 'a' + 10;
+    if (value >= 'A' && value <= 'F') return value - 'A' + 10;
+    return -1;
+}
+
+cocos2d::ccColor3B parseHexColor(std::string const& value, cocos2d::ccColor3B fallback) {
+    if (value.size() != 7 || value.front() != '#') {
+        return fallback;
+    }
+    auto redHigh = hexDigit(value[1]);
+    auto redLow = hexDigit(value[2]);
+    auto greenHigh = hexDigit(value[3]);
+    auto greenLow = hexDigit(value[4]);
+    auto blueHigh = hexDigit(value[5]);
+    auto blueLow = hexDigit(value[6]);
+    if (redHigh < 0 || redLow < 0 || greenHigh < 0 || greenLow < 0 || blueHigh < 0 || blueLow < 0) {
+        return fallback;
+    }
+    return {
+        static_cast<GLubyte>(redHigh * 16 + redLow),
+        static_cast<GLubyte>(greenHigh * 16 + greenLow),
+        static_cast<GLubyte>(blueHigh * 16 + blueLow),
+    };
 }
 
 GameMode modeFromName(std::string const& name) {
@@ -105,13 +133,33 @@ void PatternGenerator::addOrb(
     float time,
     float y,
     int phraseIndex,
-    char const* reason
+    char const* reason,
+    int objectKey
 ) {
     PlannedObject object;
-    object.objectKey = ObjectKey::YellowOrb;
+    object.objectKey = objectKey;
     object.time = time;
     object.y = y;
     object.phraseIndex = phraseIndex;
+    object.isOrb = true;
+    object.reason = reason;
+    output.objects.push_back(std::move(object));
+}
+
+void PatternGenerator::addPad(
+    PlannedSection& output,
+    float time,
+    float y,
+    int phraseIndex,
+    char const* reason,
+    int objectKey
+) {
+    PlannedObject object;
+    object.objectKey = objectKey;
+    object.time = time;
+    object.y = y + 30.f;
+    object.phraseIndex = phraseIndex;
+    object.isPad = true;
     object.reason = reason;
     output.objects.push_back(std::move(object));
 }
@@ -120,7 +168,8 @@ void PatternGenerator::addColorTrigger(
     PlannedSection& output,
     float time,
     int phraseIndex,
-    cocos2d::ccColor3B color
+    cocos2d::ccColor3B color,
+    int targetChannel
 ) {
     PlannedObject trigger;
     trigger.objectKey = ObjectKey::ColorTrigger;
@@ -128,6 +177,7 @@ void PatternGenerator::addColorTrigger(
     trigger.y = 330.f;
     trigger.phraseIndex = phraseIndex;
     trigger.trigger = PlannedTrigger::Color;
+    trigger.triggerColorChannel = targetChannel;
     trigger.triggerColor = color;
     trigger.triggerDuration = 0.65f;
     trigger.reason = "section color transition";
@@ -153,11 +203,30 @@ void PatternGenerator::addPulseTrigger(
     output.objects.push_back(std::move(trigger));
 }
 
+void PatternGenerator::addSpeedPortal(PlannedSection& output, float time, int phraseIndex, int speedIndex) {
+    static constexpr std::array<int, 5> keys = {
+        ObjectKey::NormalSpeedPortal,
+        ObjectKey::SlowSpeedPortal,
+        ObjectKey::FastSpeedPortal,
+        ObjectKey::FasterSpeedPortal,
+        ObjectKey::FastestSpeedPortal,
+    };
+    auto index = std::clamp(speedIndex, 0, static_cast<int>(keys.size()) - 1);
+    PlannedObject portal;
+    portal.objectKey = keys.at(static_cast<size_t>(index));
+    portal.time = time;
+    portal.y = kGroundY + 30.f;
+    portal.phraseIndex = phraseIndex;
+    portal.isSpeedPortal = true;
+    portal.reason = "musical speed transition";
+    output.objects.push_back(std::move(portal));
+}
+
 void PatternGenerator::addModePortal(PlannedSection& output, float time, int phraseIndex, GameMode mode) {
     PlannedObject portal;
     portal.objectKey = modeObjectKey(mode);
     portal.time = time;
-    portal.y = 150.f;
+    portal.y = kGroundY + 30.f;
     portal.phraseIndex = phraseIndex;
     portal.mode = mode;
     portal.isModePortal = true;
@@ -250,7 +319,11 @@ void PatternGenerator::appendMotif(
     auto difficulty = settings.difficultyLevel();
     auto allowSpike = difficulty >= static_cast<int>(Difficulty::Normal);
     auto allowSecondSpike = difficulty >= static_cast<int>(Difficulty::Harder);
-    auto allowOrb = settings.musicSync >= 5 && difficulty >= static_cast<int>(Difficulty::Normal);
+    auto allowOrb = settings.generateOrbs
+        && settings.musicSync >= 5
+        && difficulty >= static_cast<int>(Difficulty::Normal);
+    auto allowPad = settings.generatePads
+        && difficulty >= static_cast<int>(Difficulty::Normal);
     auto technical = settings.style == Style::Technical || difficulty >= static_cast<int>(Difficulty::EasyDemon);
 
     auto platform = [&](float offset, float duration, float y, char const* reason) {
@@ -264,9 +337,14 @@ void PatternGenerator::appendMotif(
             addSpike(output, start + offset, supportY + 30.f, phraseIndex, reason);
         }
     };
-    auto orb = [&](float offset, float supportY, char const* reason) {
+    auto orb = [&](float offset, float supportY, char const* reason, int objectKey = ObjectKey::YellowOrb) {
         if (allowOrb) {
-            addOrb(output, start + offset, supportY + kOrbOffsetY, phraseIndex, reason);
+            addOrb(output, start + offset, supportY + kOrbOffsetY, phraseIndex, reason, objectKey);
+        }
+    };
+    auto pad = [&](float offset, float supportY, char const* reason, int objectKey = ObjectKey::YellowPad) {
+        if (allowPad) {
+            addPad(output, start + offset, supportY, phraseIndex, reason, objectKey);
         }
     };
 
@@ -275,6 +353,7 @@ void PatternGenerator::appendMotif(
             platform(0.f, 1.20f * beat, kGroundY, "gentle step takeoff");
             platform(1.20f * beat, 1.25f * beat, kStep1Y, "gentle step rise");
             platform(2.45f * beat, 1.55f * beat, kGroundY, "gentle step landing");
+            pad(0.92f * beat, kGroundY, "gentle step launch pad");
             break;
 
         case Motif::LowPlatform:
@@ -295,8 +374,9 @@ void PatternGenerator::appendMotif(
             platform(1.58f * beat, 1.12f * beat, kStep1Y, "jump gap target");
             platform(2.70f * beat, 1.30f * beat, kGroundY, "jump gap landing");
             if (technical) {
-                orb(1.28f * beat, kGroundY, "jump gap sync orb");
+                orb(1.28f * beat, kGroundY, "jump gap sync orb", ObjectKey::PinkOrb);
             }
+            pad(0.84f * beat, kGroundY, "jump gap prepared pad", ObjectKey::PinkPad);
             break;
 
         case Motif::LandingRun:
@@ -307,8 +387,9 @@ void PatternGenerator::appendMotif(
             if (allowSecondSpike) {
                 spike(2.75f * beat, kGroundY, "landing run second accent");
             } else if (allowOrb) {
-                orb(2.10f * beat, kGroundY, "landing run orb accent");
+                orb(2.10f * beat, kGroundY, "landing run orb accent", ObjectKey::YellowOrb);
             }
+            pad(1.78f * beat, kGroundY, "landing run controlled pad", ObjectKey::BluePad);
             break;
 
         case Motif::RisingStairs:
@@ -337,9 +418,10 @@ void PatternGenerator::appendMotif(
             platform(2.00f * beat, 0.75f * beat, kGroundY, "sync stabs lower");
             platform(2.95f * beat, 1.05f * beat, kStep1Y, "sync stabs exit");
             if (allowOrb) {
-                orb(0.88f * beat, kGroundY, "sync stab one");
-                orb(2.72f * beat, kGroundY, "sync stab two");
+                orb(0.88f * beat, kGroundY, "sync stab one", ObjectKey::YellowOrb);
+                orb(2.72f * beat, kGroundY, "sync stab two", ObjectKey::RedOrb);
             }
+            pad(1.42f * beat, kGroundY, "sync stab bounce pad", ObjectKey::PinkPad);
             break;
 
         case Motif::SpikeRhythm:
@@ -358,8 +440,9 @@ void PatternGenerator::appendMotif(
             platform(1.10f * beat, 0.95f * beat, kStep1Y, "step down middle");
             platform(2.05f * beat, 1.95f * beat, kGroundY, "step down recovery");
             if (allowOrb) {
-                orb(1.75f * beat, kStep1Y, "step down sync orb");
+                orb(1.75f * beat, kStep1Y, "step down sync orb", ObjectKey::PinkOrb);
             }
+            pad(2.26f * beat, kGroundY, "step down recovery pad", ObjectKey::BluePad);
             break;
 
         case Motif::AccentGap:
@@ -370,8 +453,9 @@ void PatternGenerator::appendMotif(
                 spike(0.78f * beat, kGroundY, "accent gap spike");
             }
             if (allowOrb) {
-                orb(2.35f * beat, kStep1Y, "accent gap orb");
+                orb(2.35f * beat, kStep1Y, "accent gap orb", ObjectKey::YellowOrb);
             }
+            pad(0.54f * beat, kGroundY, "accent gap launch pad");
             break;
 
         case Motif::RecoveryPlatform:
@@ -400,11 +484,17 @@ std::vector<PlannedSection> PatternGenerator::generate(
         auto const& section = timeline.sections[sectionIndex];
         PlannedSection output;
         output.section = section;
+        constexpr float kGameplayLead = 1.05f;
         auto phraseCount = static_cast<int>(std::ceil((section.end - section.start) / phraseDuration));
+        if (sectionIndex == 0) {
+            for (int runway = 0; runway < 8; ++runway) {
+                addSupport(output, 0.32f + static_cast<float>(runway) * 0.10f, kGroundY, -1, "safe starting runway");
+            }
+        }
 
         for (int localPhrase = 0; localPhrase < phraseCount; ++localPhrase) {
-            auto start = section.start + static_cast<float>(localPhrase) * phraseDuration;
-            if (start >= section.end) {
+            auto start = section.start + kGameplayLead + static_cast<float>(localPhrase) * phraseDuration;
+            if (start >= section.end + kGameplayLead) {
                 break;
             }
             auto motif = chooseMotif(section, settings, globalPhrase);
@@ -427,17 +517,46 @@ std::vector<PlannedSection> PatternGenerator::generate(
             if (guide && guide->drop) {
                 appendMotif(output, Motif::SpikeRhythm, start, beat, globalPhrase, settings);
             }
-            if (guide && guide->decorate) {
-                for (int decoration = 0; decoration < 3; ++decoration) {
+            if (settings.decorationStyle != DecorationStyle::Minimal
+                && (!guide || guide->decorate)) {
+                auto decorationCount = static_cast<int>(settings.decorationStyle) == static_cast<int>(DecorationStyle::Tech)
+                    ? 5
+                    : static_cast<int>(settings.decorationStyle) == static_cast<int>(DecorationStyle::Classic)
+                        ? 2
+                        : 3;
+                for (int decoration = 0; decoration < decorationCount; ++decoration) {
                     PlannedObject object;
                     object.objectKey = ObjectKey::BasicBlock;
                     object.time = start + (0.50f + decoration * 1.25f) * beat;
                     object.y = 300.f + static_cast<float>((decoration + globalPhrase) % 2) * 30.f;
                     object.phraseIndex = globalPhrase;
                     object.isDecoration = true;
-                    object.rotation = decoration == 1 ? 15.f : 0.f;
+                    object.rotation = decoration == 1 ? 15.f : (decoration == 2 ? -15.f : 0.f);
                     object.reason = guide->drop ? "drop decoration accent" : "phrase decoration accent";
                     output.objects.push_back(std::move(object));
+                }
+            }
+
+            if (settings.generateEffects && globalPhrase == 0) {
+                addColorTrigger(output, 0.08f, globalPhrase,
+                    parseHexColor(settings.backgroundColor, {19, 32, 51}), 1000);
+                addColorTrigger(output, 0.12f, globalPhrase,
+                    parseHexColor(settings.groundColor, {51, 74, 100}), 1001);
+                addColorTrigger(output, 0.16f, globalPhrase,
+                    parseHexColor(settings.middleGroundColor, {32, 48, 68}), 1002);
+            }
+
+            if (settings.speedChanges != SpeedChangeMode::None) {
+                auto mode = settings.speedChanges;
+                auto shouldChange = mode == SpeedChangeMode::EveryPhrase
+                    || (mode == SpeedChangeMode::EverySection && localPhrase == 0)
+                    || (mode == SpeedChangeMode::DropsOnly && guide && guide->drop && localPhrase == 0);
+                if (shouldChange) {
+                    auto speedIndex = guide && guide->drop
+                        ? static_cast<int>(StartSpeed::Faster)
+                        : (globalPhrase % 3 == 0 ? static_cast<int>(StartSpeed::Normal)
+                            : static_cast<int>(StartSpeed::Fast));
+                    addSpeedPortal(output, start + 0.42f * beat, globalPhrase, speedIndex);
                 }
             }
 
@@ -450,9 +569,11 @@ std::vector<PlannedSection> PatternGenerator::generate(
             }};
             auto colorIndex = static_cast<size_t>((globalPhrase + static_cast<int>(settings.style)) % static_cast<int>(palette.size()));
             auto color = palette.at(colorIndex);
-            addColorTrigger(output, start + 0.03f, globalPhrase, color);
-            if (settings.musicSync >= 4) {
-                addPulseTrigger(output, start + beat * 2.f, globalPhrase, color, std::clamp(beat * 0.55f, 0.18f, 0.45f));
+            if (settings.generateEffects) {
+                addColorTrigger(output, start + 0.03f, globalPhrase, color);
+                if (settings.musicSync >= 4) {
+                    addPulseTrigger(output, start + beat * 2.f, globalPhrase, color, std::clamp(beat * 0.55f, 0.18f, 0.45f));
+                }
             }
             if (guide) {
                 previousMode = mode;

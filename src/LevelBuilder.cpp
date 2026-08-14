@@ -19,7 +19,7 @@ void configureGeneratedTrigger(GameObject* object, ailayout::PlannedObject const
 
     auto* trigger = static_cast<EffectGameObject*>(object);
     if (planned.trigger == ailayout::PlannedTrigger::Color) {
-        trigger->m_targetColor = kGeneratedColorChannel;
+        trigger->m_targetColor = planned.triggerColorChannel;
         trigger->m_triggerTargetColor = planned.triggerColor;
         trigger->m_duration = planned.triggerDuration;
         trigger->m_usesBlending = true;
@@ -58,6 +58,16 @@ GenerationReport LevelBuilder::generate(
     }
 
     auto timeline = AudioAnalyzer::analyzeForEditor(editor);
+    if (editor->m_levelSettings) {
+        editor->m_levelSettings->m_startSpeed = static_cast<Speed>(static_cast<int>(settings.startSpeed));
+    }
+    editor->m_showGround = !settings.removeGround;
+    if (editor->m_groundLayer) {
+        editor->m_groundLayer->setVisible(!settings.removeGround);
+    }
+    if (editor->m_groundLayer2) {
+        editor->m_groundLayer2->setVisible(!settings.removeGround);
+    }
     auto planned = PatternGenerator::generate(timeline, settings, aiPlan);
     auto evaluation = GameplayEvaluator::evaluate(planned, settings);
 
@@ -65,7 +75,7 @@ GenerationReport LevelBuilder::generate(
     if (!evaluation.accepted) {
         auto retrySettings = settings;
         retrySettings.density = std::max(1, settings.density - 1);
-        auto retry = PatternGenerator::generate(timeline, retrySettings);
+        auto retry = PatternGenerator::generate(timeline, retrySettings, aiPlan);
         auto retryEvaluation = GameplayEvaluator::evaluate(retry, retrySettings);
         if (retryEvaluation.score > evaluation.score) {
             planned = std::move(retry);
@@ -77,6 +87,12 @@ GenerationReport LevelBuilder::generate(
     for (auto const& section : planned) {
         ++report.sections;
         for (auto const& object : section.objects) {
+            // Keep the first 1.05 seconds as a support-only runway. This prevents
+            // spikes, pads, portals, or decorations from overlapping the player spawn.
+            if (object.time < 1.05f && !object.isSupport && object.trigger == PlannedTrigger::None) {
+                ++report.skipped;
+                continue;
+            }
             auto position = editor->posForTime(object.time);
             position.y = object.y;
             auto* created = editor->createObject(object.objectKey, position, true);
@@ -98,6 +114,7 @@ GenerationReport LevelBuilder::generate(
     auto song = SongSelector::apply(editor, settings, report.sections, aiPlan);
     report.songSelection = song.description;
     editor->dirtifyTriggers();
+    editor->levelSettingsUpdated();
     editor->updateGameObjects();
     editor->updateEditor(0.f);
 

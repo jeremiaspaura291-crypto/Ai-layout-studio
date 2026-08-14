@@ -5,13 +5,14 @@
 
 #include <Geode/Geode.hpp>
 #include <sstream>
+#include <string>
 
 using namespace geode::prelude;
 
 namespace ailayout {
 
 bool GeneratorPopup::init(LevelEditorLayer* editor) {
-    if (!Popup::init(320.f, 235.f)) {
+    if (!Popup::init(340.f, 290.f)) {
         return false;
     }
 
@@ -23,7 +24,7 @@ bool GeneratorPopup::init(LevelEditorLayer* editor) {
         "goldFont.fnt"
     );
     subtitle->setScale(0.42f);
-    subtitle->setPosition(160.f, 174.f);
+    subtitle->setPosition(170.f, 235.f);
     m_mainLayer->addChild(subtitle);
 
     auto settings = GeneratorSettings::load();
@@ -35,13 +36,23 @@ bool GeneratorPopup::init(LevelEditorLayer* editor) {
            << "   Modos " << settings.modeChanges
            << "   IA: " << AIPlanner::providerName(AIPlanner::providerFromInt(settings.aiProvider));
     auto detailLabel = CCLabelBMFont::create(detail.str().c_str(), "chatFont.fnt");
-    detailLabel->setScale(0.47f);
+    detailLabel->setScale(0.43f);
     detailLabel->setAlignment(kCCTextAlignmentCenter);
-    detailLabel->setPosition(160.f, 132.f);
+    detailLabel->setPosition(170.f, 204.f);
     m_mainLayer->addChild(detailLabel);
 
+    m_songInput = geode::TextInput::create(250.f, "ID de canción custom u oficial", "chatFont.fnt");
+    m_songInput->setLabel("ID de canción (opcional)");
+    m_songInput->setCommonFilter(geode::CommonFilter::Uint);
+    m_songInput->setMaxCharCount(12);
+    m_songInput->setTextAlign(geode::TextInputAlign::Left);
+    m_songInput->setString(settings.songID);
+    m_songInput->setScale(0.72f);
+    m_songInput->setPosition(170.f, 160.f);
+    m_mainLayer->addChild(m_songInput);
+
     auto menu = CCMenu::create();
-    menu->setPosition(160.f, 0.f);
+    menu->setPosition(170.f, 0.f);
     m_mainLayer->addChild(menu);
 
     auto generate = CCMenuItemSpriteExtra::create(
@@ -49,7 +60,7 @@ bool GeneratorPopup::init(LevelEditorLayer* editor) {
         this,
         menu_selector(GeneratorPopup::onGenerate)
     );
-    generate->setPosition(0.f, 78.f);
+    generate->setPosition(0.f, 100.f);
     menu->addChild(generate);
 
     auto restore = CCMenuItemSpriteExtra::create(
@@ -57,15 +68,15 @@ bool GeneratorPopup::init(LevelEditorLayer* editor) {
         this,
         menu_selector(GeneratorPopup::onRestore)
     );
-    restore->setPosition(0.f, 36.f);
+    restore->setPosition(0.f, 58.f);
     menu->addChild(restore);
 
     m_statusLabel = CCLabelBMFont::create(
         "La IA remota es opcional; siempre existe un fallback local",
         "chatFont.fnt"
     );
-    m_statusLabel->setScale(0.38f);
-    m_statusLabel->setPosition(160.f, 20.f);
+    m_statusLabel->setScale(0.36f);
+    m_statusLabel->setPosition(170.f, 22.f);
     m_mainLayer->addChild(m_statusLabel);
     return true;
 }
@@ -145,6 +156,11 @@ void GeneratorPopup::runGeneration(GeneratorSettings const& settings) {
 
 void GeneratorPopup::onGenerate(CCObject*) {
     auto settings = GeneratorSettings::load();
+    if (m_songInput) {
+        settings.songID = std::string(m_songInput->getString());
+        geode::Mod::get()->setSettingValue<std::string>("song-id", settings.songID);
+    }
+
     geode::createQuickPopup(
         "Generar nivel",
         "El layout actual se guardará y será reemplazado. ¿Continuar?",

@@ -5,6 +5,7 @@
 
 #include <Geode/ui/Popup.hpp>
 #include <Geode/utils/async.hpp>
+#include <Geode/ui/TextInput.hpp>
 
 namespace ailayout {
 
@@ -22,6 +23,7 @@ private:
     void showReport(GenerationReport const& report);
     LevelEditorLayer* m_editor = nullptr;
     cocos2d::CCLabelBMFont* m_statusLabel = nullptr;
+    geode::TextInput* m_songInput = nullptr;
     geode::async::TaskHolder<geode::utils::web::WebResponse> m_aiTask;
 };
 

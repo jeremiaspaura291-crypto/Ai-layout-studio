@@ -5,7 +5,7 @@
     },
     "id": "manus.ai-layout-studio",
     "name": "AI Layout Studio",
-    "version": "v0.4.0",
+    "version": "v0.5.0",
     "developer": "Manus",
     "description": "Generador de layouts jugables sincronizados con música mediante planificación IA opcional, modos de juego, decoración, drops, triggers y selección automática de canción para el editor de Geometry Dash.",
     "dependencies": {
@@ -81,6 +81,72 @@
             "description": "ID de canción personalizada opcional. En modo automático se prioriza este ID; vacío reutiliza una custom existente o elige una oficial.",
             "type": "string",
             "default": ""
+        },
+        "generate-orbs": {
+            "name": "Generar orbes",
+            "description": "Añade orbes de salto en entradas musicales seguras.",
+            "type": "bool",
+            "default": true
+        },
+        "generate-pads": {
+            "name": "Generar pads",
+            "description": "Añade pads amarillos, rosas y azules en aterrizajes preparados.",
+            "type": "bool",
+            "default": true
+        },
+        "generate-effects": {
+            "name": "Generar efectos",
+            "description": "Añade triggers de color, pulso y acentos visuales sincronizados.",
+            "type": "bool",
+            "default": true
+        },
+        "decoration-style": {
+            "name": "Estilo de decoración",
+            "description": "0 Minimalista, 1 Clásico, 2 Moderno, 3 Glow, 4 Tech, 5 Orgánico, 6 Mixto.",
+            "type": "int",
+            "default": 6,
+            "min": 0,
+            "max": 6
+        },
+        "start-speed": {
+            "name": "Velocidad inicial",
+            "description": "0 Normal, 1 Lenta, 2 Rápida, 3 Más rápida, 4 Máxima.",
+            "type": "int",
+            "default": 0,
+            "min": 0,
+            "max": 4
+        },
+        "speed-changes": {
+            "name": "Cambios de velocidad",
+            "description": "0 Ninguno, 1 Cada sección, 2 Solo drops, 3 Cada frase.",
+            "type": "int",
+            "default": 1,
+            "min": 0,
+            "max": 3
+        },
+        "remove-ground": {
+            "name": "Quitar ground visual",
+            "description": "Oculta el ground en el editor y evita depender del suelo generado fuera de la pista segura.",
+            "type": "bool",
+            "default": false
+        },
+        "background-color": {
+            "name": "Color del fondo",
+            "description": "Color hexadecimal inicial, por ejemplo #132033.",
+            "type": "string",
+            "default": "#132033"
+        },
+        "ground-color": {
+            "name": "Color del suelo",
+            "description": "Color hexadecimal del ground, por ejemplo #334A64.",
+            "type": "string",
+            "default": "#334A64"
+        },
+        "middleground-color": {
+            "name": "Color del middleground",
+            "description": "Color hexadecimal de la capa intermedia, por ejemplo #203044.",
+            "type": "string",
+            "default": "#203044"
         },
         "backup-on-generate": {
             "name": "Copia de seguridad antes de generar",
