@@ -1,0 +1,84 @@
+{
+    "geode": "5.9.0",
+    "gd": {
+        "android": "2.2081"
+    },
+    "id": "manus.ai-layout-studio",
+    "name": "AI Layout Studio",
+    "version": "v0.2.0",
+    "developer": "Manus",
+    "description": "Generador procedural de layouts para el editor de Geometry Dash, orientado a sincronizacion musical y Android.",
+    "dependencies": {
+        "geode.node-ids": ">=v1.23.3"
+    },
+    "settings": {
+        "difficulty": {
+            "name": "Difficulty",
+            "description": "0 Easy, 1 Normal, 2 Hard, 3 Harder, 4 Insane, 5 Easy Demon, 6 Medium Demon, 7 Hard Demon, 8 Insane Demon, 9 Extreme Demon.",
+            "type": "int",
+            "default": 2,
+            "min": 0,
+            "max": 9
+        },
+        "style": {
+            "name": "Style",
+            "description": "0 Classic, 1 Modern, 2 Sync, 3 Flow, 4 Technical, 5 Experimental, 6 Balanced.",
+            "type": "int",
+            "default": 6,
+            "min": 0,
+            "max": 6
+        },
+        "gameplay-density": {
+            "name": "Gameplay Density",
+            "description": "Cantidad de eventos por bloque. Se limita con reglas de seguridad.",
+            "type": "int",
+            "default": 5,
+            "min": 1,
+            "max": 10
+        },
+        "music-sync": {
+            "name": "Music Sync",
+            "description": "Peso de beats y transitorios en la seleccion de eventos.",
+            "type": "int",
+            "default": 8,
+            "min": 0,
+            "max": 10
+        },
+        "variation": {
+            "name": "Variation",
+            "description": "Variedad de patrones y distancia minima entre repeticiones.",
+            "type": "int",
+            "default": 7,
+            "min": 0,
+            "max": 10
+        },
+        "mode-changes": {
+            "name": "Mode Changes",
+            "description": "Frecuencia de portales de modo en versiones futuras; el MVP conserva el modo actual.",
+            "type": "int",
+            "default": 3,
+            "min": 0,
+            "max": 10
+        },
+        "transitions": {
+            "name": "Transitions",
+            "description": "Espacio de seguridad reservado alrededor de cambios de patron.",
+            "type": "int",
+            "default": 8,
+            "min": 0,
+            "max": 10
+        },
+        "song-id": {
+            "name": "Song ID",
+            "description": "ID de cancion opcional para la futura integracion con audio; vacio usa la musica del nivel actual.",
+            "type": "string",
+            "default": ""
+        },
+        "backup-on-generate": {
+            "name": "Backup Before Generate",
+            "description": "Conserva en memoria el level string antes de modificar el editor.",
+            "type": "bool",
+            "default": true
+        }
+    }
+}

@@ -1,0 +1,83 @@
+#pragma once
+
+#include <Geode/Geode.hpp>
+#include <algorithm>
+#include <cstdint>
+
+namespace ailayout {
+
+enum class Difficulty : int {
+    Easy = 0,
+    Normal,
+    Hard,
+    Harder,
+    Insane,
+    EasyDemon,
+    MediumDemon,
+    HardDemon,
+    InsaneDemon,
+    ExtremeDemon,
+};
+
+enum class Style : int {
+    Classic = 0,
+    Modern,
+    Sync,
+    Flow,
+    Technical,
+    Experimental,
+    Balanced,
+};
+
+struct GeneratorSettings {
+    Difficulty difficulty = Difficulty::Hard;
+    Style style = Style::Balanced;
+    int density = 5;
+    int musicSync = 8;
+    int variation = 7;
+    int modeChanges = 3;
+    int transitions = 8;
+    bool backupBeforeGenerate = true;
+    std::string songID;
+
+    static GeneratorSettings load() {
+        auto* mod = geode::Mod::get();
+        auto clampSetting = [mod](char const* key, int fallback, int minimum, int maximum) {
+            auto value = static_cast<int>(mod->getSettingValue<int64_t>(key));
+            if (value < minimum || value > maximum) {
+                return fallback;
+            }
+            return value;
+        };
+
+        GeneratorSettings out;
+        out.difficulty = static_cast<Difficulty>(clampSetting("difficulty", 2, 0, 9));
+        out.style = static_cast<Style>(clampSetting("style", 6, 0, 6));
+        out.density = clampSetting("gameplay-density", 5, 1, 10);
+        out.musicSync = clampSetting("music-sync", 8, 0, 10);
+        out.variation = clampSetting("variation", 7, 0, 10);
+        out.modeChanges = clampSetting("mode-changes", 3, 0, 10);
+        out.transitions = clampSetting("transitions", 8, 0, 10);
+        out.backupBeforeGenerate = mod->getSettingValue<bool>("backup-on-generate");
+        out.songID = mod->getSettingValue<std::string>("song-id");
+        return out;
+    }
+
+    int difficultyLevel() const {
+        return static_cast<int>(difficulty);
+    }
+
+    int targetEventsPerBeat() const {
+        auto base = 1 + density / 4;
+        auto difficultyBonus = difficultyLevel() >= static_cast<int>(Difficulty::Hard) ? 1 : 0;
+        return std::clamp(base + difficultyBonus, 1, 3);
+    }
+
+    float minimumInputSpacing() const {
+        auto difficultyFactor = 1.f - static_cast<float>(difficultyLevel()) * 0.045f;
+        auto transitionFactor = 1.f + static_cast<float>(10 - transitions) * 0.02f;
+        return std::clamp(0.22f * difficultyFactor * transitionFactor, 0.10f, 0.28f);
+    }
+};
+
+} // namespace ailayout
